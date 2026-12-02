@@ -1,15 +1,29 @@
 # HFGCS EAM Analysis Toolkit
 
-A set suite of Python scripts for analyzing and contextualizing transcriptions of Emergency Action Messages (EAMs) as broadcast by the US military on the HFGCS. This toolkit provides baseline statistical analysis, visualization, pattern detection, and replication analysis capabilities. A sample dataset of transcriptions is provided for testing and to indicate expected format.
+A suite of Python scripts for analyzing and contextualizing transcriptions of Emergency Action Messages (EAMs) as broadcast by the US military on the HFGCS. This toolkit provides baseline statistical analysis, visualization, pattern detection, and replication analysis capabilities. A sample dataset of transcriptions is provided for testing and to indicate expected format.
 
 ## Overview
 
-This toolkit consists of four main analysis scripts designed to work with CSV data containing HFGCS message logs:
+There are two kinds of script here. The console scripts ask questions in the terminal and print or plot their answer. The page generators take no input and write a self-contained HTML page or an image into `output/`.
 
-- **Character Frequency Analysis** - Statistical analysis of character patterns in messages
-- **Traffic Visualization** - Timeline plots and daily traffic charts with prefix grouping
-- **Pattern Replication** - Detection of repeating character sequences in messages
-- **Pseudo-BLAST Analysis** - Comparative slide analysis to find local alignment patterns between messages
+| Script | Kind | What it makes |
+|---|---|---|
+| `eam_characterfreqanalysis_.py` | console | Character statistics for message content, with charts |
+| `eam_linegraph_.py` | console | Timeline plots and daily traffic charts, colored by prefix group |
+| `eam_replicate_.py` | console | Repeating character sequences within messages |
+| `eam_slider_.py` | console | Pseudo-BLAST comparison that finds local alignments between messages |
+| `eam_last24h_.py` | generator | `output/last24h_activity.png`, an hourly bar chart of the most recent 72 hours |
+| `eam_rebroadcast_timeline_.py` | generator | `output/rebroadcast_timeline.html`, every message that aired more than once, drawn on a time axis |
+| `eam_callsigns_.py` | generator | `output/callsign_calendar.html` and `output/callsign_index.html` |
+| `eam_messages_calendar_.py` | generator | `output/messages_calendar_2022_2026.html`, a wall calendar of daily traffic |
+| `eam_linegraph_html_.py` | generator | `output/linegraph/`, one interactive traffic page per month |
+
+## Usage
+
+1. Install the dependencies: `pip install -r requirements.txt`
+2. Run any script directly, for example `python3 eam_last24h_.py`
+
+Every script runs against the sample data as it is. The console scripts have fairly robust instructions and printouts to walk you through usage.
 
 ## Details
 
@@ -19,59 +33,74 @@ This toolkit consists of four main analysis scripts designed to work with CSV da
 - Interactive analysis modes for digits, letters, and character combinations
 - Consecutive character detection
 - Statistical analysis with outlier detection
-- Dark theme visualizations with comprehensive charts
 
 ### Traffic Visualization (`eam_linegraph_.py`)
 - Timeline scatter plots showing message distribution over time
 - Stacked bar charts for daily message counts by prefix
-- Intelligent date range processing (short/intermediate/long periods)
-- Prefix grouping with color-coded visualization
-- Black & white mode for printing compatibility
+- Date range processing for short, intermediate and long periods
+- Prefix groups read from the group table, by year, so a prefix that is reused in a later year can belong to a different group
+- Black & white mode for printing
 - Flexible date input formats (YYMMDD, ranges, etc.)
 
 ### Pattern Replication (`eam_replicate_.py`)
 - Detect repeating character sequences within messages
-- Process latest date entries automatically
+- Process the latest date's entries automatically
 - Clipboard integration for ad-hoc analysis
-- Flexible date-specific analysis
-- Robust error handling for various data formats
+- Analysis of a specific date
 
 ### Pseudo-BLAST Analysis (`eam_slider_.py`)
-- Compare messages using sliding window technique
-- Find matching patterns between different messages
-- Prefix-based analysis with recent activity tracking
-- Configurable offset and minimum match thresholds
-- Output results to dated files with detailed alignment information
+- Compare messages with a sliding window
+- Find matching patterns between different messages of one prefix
+- Configurable offset and minimum match threshold
+- Results written to dated files with the alignment shown
 
-## Data Format
+### Last 72 hours (`eam_last24h_.py`)
+An hourly bar chart of traffic by group, with messages sent by an E-6B hatched. With a live workbook the window ends at the current time. With the sample data it ends at the last message in the sample.
 
-All scripts expect a CSV file named `SHORTWAVES.csv` with the following columns:
+### Rebroadcast timeline (`eam_rebroadcast_timeline_.py`)
+Finds every message that was aired at two or more distinct minutes and draws each one as a row of airings. The page markup and styling are in `rebroadcast_timeline_template.html`, and the script fills in the data.
+
+### Callsigns (`eam_callsigns_.py`)
+Builds a month-by-month calendar of the daily HFGCS callsign and an index of every callsign in the log, with the dates each was used and pairs of callsigns that are nearly the same. Run it with `--dictionary` to also check each callsign against Merriam-Webster. That makes one web request per callsign and keeps the results in `output/data/mw_cache.json`.
+
+### Messages calendar (`eam_messages_calendar_.py`)
+A wall calendar for 2022 to 2026 where each day shows its traffic by group. `calendar_day_mode.py` adds the light theme.
+
+### Monthly traffic pages (`eam_linegraph_html_.py`)
+The interactive version of the line graph: one page per month from 2022 to 2026 with a daily bar chart and a timeline, plus an index page.
+
+The calendar and the monthly pages can link each day to a video if `output/data/dtcp_playlist_data.json` is present. Without it they print a warning and build the pages with no links.
+
+## Data
+
+`eam_data.py` is the one place the newer scripts load data from. It reads three CSV files from this folder:
+
+| File | Contents |
+|---|---|
+| `shortwaves.csv` | The message log, one row per broadcast. The sample covers July to November 2023 |
+| `pr_groups.csv` | Which group each prefix belongs to, by year. A row means the prefix is in that group from that year on |
+| `callsigns.csv` | The daily callsign list for the sample months. It has no header row: the second column is the date, the third is the HFGCS callsign, and the fourth is the comm test callsign |
+
+If you keep your log in an Excel workbook instead, name it `SHORTWAVES.xlsx` and put it beside the scripts, or set the `EAM_WORKBOOK` environment variable to its path. The scripts then read its `SET-ALL`, `PR_GROUPS` and `CALLSIGNS` sheets instead of the CSV files.
+
+The message log has these columns:
 
 | Column | Description |
 |--------|-------------|
+| DAY | Day of the week |
 | DATE | Date in YYYY.MM.DD format |
 | UTC | UTC time in HH:MM format |
 | CALLSIGN | Station callsign |
-| PR | Message prefix identifier |
-| Q | Qualifier _(idiosyncratic, to be documented)_ |
+| PR | Message prefix, the first two characters |
 | MESSAGE | Message content |
+| Q | Qualifier. `\` marks a disregarded broadcast, `*` a partial copy, `+` a message that is not 30 characters long, `>` a message directed to a named addressee |
+| LN | Message length |
+| SPECIFICATION | Addressee or other detail read with the message |
+| E6 | Filled in when an E-6B is involved in the broadcast |
+| NOTES, SOURCE, SET | Transcriber's notes, where the copy came from, and the collection period |
 
-## Usage
+`eam_characterfreqanalysis_.py` reads `shortwaves.csv` directly.
 
-1. Place your `SHORTWAVES.csv` file in the same directory as the scripts
-2. Run any script directly.
-   
-All scripts have fairly robust console instructions and printouts to walk the user through usage.
+## License
 
-
-## Additional Configurations
-### `eam_linegraph_.py`
-For demonstration purposes, following prefix groups have predefined group assignments:
-
-- **Group 1 (Green)**: YL, YT
-- **Group 2 (Orange)**: T5, F6  
-- **Group 3 (Yellow)**: [Empty by default]
-- **Group 4 (Pink)**: 6K, JC
-- **Uncategorized**: All other prefixes
-
-Modify the `PREFIX_GROUPS` dictionary in `eam_linegraph_.py` to customize groupings. _(Note: prefixes may eventually be reused in future years and end up being assigned to different 'groups'; the script as it currently exists cannot handle this.)_
+MIT. See [LICENSE](LICENSE).

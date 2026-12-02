@@ -1,0 +1,440 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!-- hfgcs controls -->
+<script>(function(){var d=document.documentElement,t=null,l=null;try{t=localStorage.getItem('hfgcs-theme');l=localStorage.getItem('hfgcs-lang');}catch(e){}
+d.setAttribute('data-theme',t||(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+if(l==='ja'){d.classList.add('show-jp');}})();</script>
+<!-- /hfgcs controls -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HFGCS rebroadcast timeline</title>
+<style>
+:root{--bg:#01060b;--panel:#161b22;--fg:#c9d1d9;--muted:#7d8590;--grid:#222a35;--div:#3a4452;--accent:#ed7d32;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+/* stacked pairs (.bi / .bi-i) switch by visibility only, so these leave them alone */
+.jp:not(:where(.bi>.jp,.bi-i>.jp)){display:none}
+.show-jp .en:not(:where(.bi>.en,.bi-i>.en)){display:none}
+.show-jp .jp:not(:where(.bi>.jp,.bi-i>.jp)){display:inline}
+.nav-bar{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:.75rem;padding:12px 22px 0;overflow:hidden}
+.nav-bar a{color:var(--accent);text-decoration:none}
+.nav-bar a:hover{text-decoration:underline}
+.nav-bar a:hover .bi-i>span{text-decoration:underline}   /* an underline does not reach into the stacked EN/JP pair by itself */
+.nav-bar{min-height:38px}   /* the height the bar had with its old EN/日本語 buttons */
+header{padding:10px 22px 4px}
+h1{font-size:18px;font-weight:500;margin:0 0 4px;color:#f0f6fc}
+p.sub{margin:0;color:var(--muted);font-size:13px;display:grid}
+p.sub>span{grid-area:1/1;display:block}
+p.sub .en,p.sub .jp{display:block}
+p.sub .jp{visibility:hidden}
+p.sub .en{visibility:visible}
+.show-jp p.sub .en{display:block;visibility:hidden}
+.show-jp p.sub .jp{display:block;visibility:visible}
+.controls{display:flex;gap:8px;align-items:center;padding:8px 22px 0}
+.seg{display:inline-flex;border:1px solid var(--div);border-radius:6px;overflow:hidden}
+.sort-btn{background:none;border:0;color:var(--muted);padding:5px 13px;cursor:pointer;font-size:12.5px;font-family:inherit;display:inline-grid;justify-items:center}
+.sort-btn>span{grid-area:1/1;display:block;white-space:nowrap}
+.sort-btn>span{line-height:17.5px}
+.sort-btn .jp{display:block;visibility:hidden}
+.sort-btn .en{display:block;visibility:visible}
+.show-jp .sort-btn .en{display:block;visibility:hidden}
+.show-jp .sort-btn .jp{display:block;visibility:visible}
+.sort-btn+.sort-btn{border-left:1px solid var(--div)}
+.sort-btn.active{background:#2b3340;color:#f0f6fc}
+.legend{display:flex;flex-wrap:wrap;gap:16px;padding:10px 22px 6px;font-size:12px;color:var(--muted)}
+.legend span.item{display:flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%}
+.ring{width:11px;height:11px;border-radius:50%;border:1.3px solid #ccc;background:transparent}
+.wrap{position:relative;width:100%}
+.plot{position:relative}
+#axis{position:sticky;bottom:0;z-index:5;display:block;background:var(--bg)}
+#c,#hl{display:block}
+#hl{position:absolute;top:0;left:0;pointer-events:none}
+#tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--div);
+  border-radius:8px;padding:8px 10px;font-size:12px;color:var(--fg);display:none;z-index:10;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#tip b{color:#f0f6fc;font-weight:500}
+#tip code{font-family:ui-monospace,Menlo,monospace;color:#ffcc77;letter-spacing:.5px}
+#tip .mono{font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:.5px}
+/* group-coloured prefix / addressee in the card: the group hues on the dark panel ... */
+#tip .g1{color:#06b050} #tip .g2{color:#ed7d32} #tip .g3{color:#ffcc00} #tip .g4{color:#ff0467} #tip .g5{color:#9063cd} #tip .g0{color:#6e7681}
+.genstamp{margin:6px 0 0;font-size:11px;color:var(--muted);opacity:.8}
+@media (max-width:640px){
+header{padding:8px 14px 4px}
+h1{font-size:16px}
+p.sub{font-size:12px}
+.nav-bar{padding:10px 14px 0}
+.nav-bar{min-height:36px}
+.controls{padding:8px 14px 0}
+.legend{gap:10px;padding:8px 14px 6px;font-size:11px}
+#tip{white-space:normal;max-width:calc(100vw - 16px)}
+}
+/* light mode */
+:root[data-theme="light"]{--bg:#f3f5f7;--panel:#ffffff;--fg:#17202a;--muted:#4b5765;--grid:#cdd4db;--div:#c5cdd5;--accent:#b4500f;}
+[data-theme="light"] h1{color:#17202a}
+[data-theme="light"] .sort-btn.active{background:#dfe4ea;color:#17202a}
+[data-theme="light"] .ring{border-color:#59636e}
+[data-theme="light"] #tip b{color:#17202a}
+/* ... and the same hues darkened (hue kept, lightness lowered) to ~4.9:1 on the white panel */
+[data-theme="light"] #tip .g1{color:#04813b} [data-theme="light"] #tip .g2{color:#b4500f} [data-theme="light"] #tip .g3{color:#8a6e00}
+[data-theme="light"] #tip .g4{color:#df0058} [data-theme="light"] #tip .g5{color:#8857c9} [data-theme="light"] #tip .g0{color:#6a727d}
+/* Group 3 yellow on white: the legend dot gets a thin dark-gold edge (the chart marks get the same edge in draw()) */
+[data-theme="light"] .legend .dot.g3{box-shadow:inset 0 0 0 1px #8a6e00}
+/* hfgcs controls */
+:root{--fab-bg:rgba(1,6,11,.92);--fab-line:#30363d;--fab-ink:#c9d1d9;--fab-dim:#8b949e;--fab-hover:#21262d;--fab-focus:#4a9eff;--fab-shadow:none;--fab-radius:6px}
+:root[data-theme="light"]{--fab-bg:rgba(243,245,247,.94);--fab-line:#c5cdd5;--fab-ink:#17202a;--fab-dim:#4b5765;--fab-hover:#dfe4ea;--fab-focus:#2b78d6;--fab-shadow:none}
+/* zero specificity: a page's own .en/.jp rules always win over these defaults. Members of a stacked pair are never
+   hidden with display (that would change the pair's size); they keep their own display and only swap visibility. */
+:where(.jp:not(.bi > .jp, .bi-i > .jp)){display:none}
+:where(.show-jp) :where(.jp:not(.bi > .jp, .bi-i > .jp)){display:revert}
+:where(.show-jp) :where(.en:not(.bi > .en, .bi-i > .en)){display:none}
+/* Stacked pairs: an English element and its Japanese twin share one grid cell and only their visibility changes, so a
+   language switch never changes any size and nothing on the page moves. .bi for blocks, .bi-i for inline labels.
+   A block pair may shrink with its container; an inline pair keeps the width of its wider twin, as the label did. */
+.bi{display:grid}
+.bi-i{display:inline-grid}
+.bi>*,.bi-i>*{grid-area:1/1}
+.bi>*{min-width:0}
+.bi>.jp,.bi-i>.jp,.show-jp .bi>.en,.show-jp .bi-i>.en{visibility:hidden}
+.show-jp .bi>.jp,.show-jp .bi-i>.jp{visibility:visible}
+/* the controls: one segmented bar (a single outline, a divider between the buttons), coloured by the --fab-* tokens a
+   page sets from its own palette */
+.fab{position:fixed;top:.9rem;right:.9rem;z-index:900;display:flex;align-items:stretch;gap:0;padding:0;background:var(--fab-bg);border:1px solid var(--fab-line);border-radius:var(--fab-radius);overflow:hidden;box-shadow:var(--fab-shadow)}
+.fab button,.scroll-jump{font-family:"IBM Plex Sans Condensed","IBM Plex Sans JP","Roboto Condensed",system-ui,sans-serif;font-size:12.5px;line-height:17.5px;color:var(--fab-ink);background:none;border:0;border-radius:0;padding:5px 13px;margin:0;cursor:pointer;float:none;transition:none}
+.fab button+button{border-left:1px solid var(--fab-line)}
+.fab button:hover,.scroll-jump:hover{background:var(--fab-hover)}
+.fab button:focus-visible,.scroll-jump:focus-visible{outline:2px solid var(--fab-focus);outline-offset:-2px}
+.fab .lang-btn,.fab .theme-btn{display:inline-grid;justify-items:center;align-items:center}
+.fab .lang-btn>span,.fab .theme-btn>span{grid-area:1/1}
+.fab .lang-btn .lb-en,.show-jp .fab .lang-btn .lb-ja{visibility:hidden}
+.show-jp .fab .lang-btn .lb-en{visibility:visible}
+.fab .theme-btn{padding:5px 11px}
+.fab .theme-btn>span{font-size:1.1em;line-height:1}
+.fab .theme-btn .tb-moon,[data-theme="light"] .fab .theme-btn .tb-sun{visibility:hidden}
+[data-theme="light"] .fab .theme-btn .tb-moon{visibility:visible}
+.scroll-nav{position:fixed;right:.9rem;bottom:calc(1.1rem + 24px);z-index:900;pointer-events:none}
+.scroll-jump{background:var(--fab-bg);border:1px solid var(--fab-line);border-radius:var(--fab-radius);box-shadow:var(--fab-shadow);opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .2s,transform .2s}
+.scroll-jump.on{opacity:1;pointer-events:auto;transform:none}
+@media (prefers-reduced-motion:reduce){.scroll-jump{transition:none}}
+/* /hfgcs controls */
+/* floating controls drawn as this page's own segmented control (.seg / .sort-btn); tooltip as the page's own panel */
+html:root{--fab-bg:rgba(1,6,11,.92);--fab-line:var(--div);--fab-ink:var(--fg);--fab-dim:var(--muted);--fab-focus:var(--accent);--fab-shadow:none}
+html:root[data-theme="light"]{--fab-bg:rgba(243,245,247,.94);--fab-line:var(--div);--fab-ink:var(--fg);--fab-dim:var(--muted);--fab-focus:var(--accent);--fab-shadow:none}
+html .fab{padding:0;gap:0;border-radius:6px;overflow:hidden;backdrop-filter:none;-webkit-backdrop-filter:none}
+html .fab button{border:0;border-radius:0;margin:0;font-family:inherit;font-size:12.5px;line-height:17.5px;padding:5px 13px;color:var(--fg);background:none}
+html .fab button+button{border-left:1px solid var(--div)}
+html .fab button:hover{background:#2b3340;color:#f0f6fc;border-color:var(--div)}
+html[data-theme="light"] .fab button:hover{background:#dfe4ea;color:#17202a}
+html .fab .theme-btn{font-size:13px;padding:5px 11px}
+html .scroll-jump{font-family:inherit;font-size:12.5px;line-height:17.5px;padding:5px 13px;border:1px solid var(--div);border-radius:6px;color:var(--fg);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html .scroll-jump:hover{background:#2b3340;color:#f0f6fc}
+html[data-theme="light"] .scroll-jump:hover{background:#dfe4ea;color:#17202a}
+html #tip{background:var(--panel);border:1px solid var(--div);border-radius:8px;color:var(--fg);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+html[data-theme="light"] #tip{box-shadow:0 4px 14px rgba(20,30,40,.18)}
+
+</style></head><body>
+<!-- hfgcs controls -->
+<div class="fab" lang="en" role="group" aria-label="Language and theme"><button type="button" class="lang-btn"><span class="lb-ja" lang="ja">日本語</span><span class="lb-en">EN</span></button><button type="button" class="theme-btn"><span class="tb-sun">☀</span><span class="tb-moon">☾</span></button></div>
+<div class="scroll-nav"><button type="button" class="scroll-jump" lang="en" aria-label="Jump to bottom">↓</button></div>
+<!-- /hfgcs controls -->
+<div class="nav-bar">
+  <a href="index.html"><span class="bi-i"><span class="en">&larr; Index</span><span class="jp" lang="ja">&larr; 戻る</span></span></a>
+</div>
+<header>
+<h1><span class="bi-i"><span class="en">HFGCS rebroadcast timeline</span><span class="jp" lang="ja">HFGCS 再放送タイムライン</span></span></h1>
+<p class="sub">
+<span class="en">About 1 in 3 EAMs broadcast on the HFGCS are rebroadcast. Whether by the ground station through an E6B message relay, there appear to be rules governing how often or within what time limit these broadcasts may take place, and most messages are not rebroadcast after about 2 hours. Special attention should be paid to those rebroadcasts that take place outside the typical constraints. For the below log-scale chart, each horizontal track is one message that was rebroadcast, aligned to its own first airing (t&nbsp;=&nbsp;0); dots to the right mark each rebroadcast at its elapsed time.</span>
+<span class="jp" lang="ja">HFGCSで放送されるEAMのおよそ3つに1つは再放送されます。地上局によるものであれ、E-6Bを介したメッセージ中継によるものであれ、再放送の頻度や時間的な制限には一定の規則があるようで、ほとんどのメッセージはおよそ2時間を過ぎると再放送されません。通常の制約から外れて行われる再放送には特に注意が必要です。以下の対数軸のチャートでは、各横ラインは再放送された1つのメッセージを表し、最初の放送（t&nbsp;=&nbsp;0）を基準に揃えてあります。右側の点は各再放送の経過時間を示します。</span>
+</p>
+<p class="genstamp"><span class="bi-i"><span class="en">Last updated __GENSTAMP__.</span><span class="jp" lang="ja">最終更新 __GENSTAMP__。</span></span></p>
+</header>
+<div class="controls">
+  <div class="seg">
+    <button class="sort-btn active" data-mode="chrono" onclick="setSort('chrono')"><span class="en">Chronological</span><span class="jp" lang="ja">時系列順</span></button>
+    <button class="sort-btn" data-mode="group" onclick="setSort('group')"><span class="en">By group</span><span class="jp" lang="ja">グループ順</span></button>
+  </div>
+</div>
+<div class="legend">
+<span class="item"><i class="dot" style="background:#06b050"></i><span class="bi-i"><span class="en">Group 1</span><span class="jp" lang="ja">グループ1</span></span></span>
+<span class="item"><i class="dot" style="background:#ed7d32"></i><span class="bi-i"><span class="en">Group 2</span><span class="jp" lang="ja">グループ2</span></span></span>
+<span class="item"><i class="dot g3" style="background:#ffcc00"></i><span class="bi-i"><span class="en">Group 3</span><span class="jp" lang="ja">グループ3</span></span></span>
+<span class="item"><i class="dot" style="background:#ff0467"></i><span class="bi-i"><span class="en">Group 4</span><span class="jp" lang="ja">グループ4</span></span></span>
+<span class="item"><i class="dot" style="background:#9063cd"></i><span class="bi-i"><span class="en">Group 5</span><span class="jp" lang="ja">グループ5</span></span></span>
+<span class="item" style="margin-left:12px"><i class="dot" style="background:#888"></i><span class="bi-i"><span class="en">broadcast</span><span class="jp" lang="ja">放送</span></span></span>
+<span class="item"><i class="ring"></i><span class="bi-i"><span class="en">E-6B-flagged airing</span><span class="jp" lang="ja">E-6B該当の放送</span></span></span>
+</div>
+<div class="wrap"><div class="plot"><canvas id="c"></canvas><canvas id="hl"></canvas></div><canvas id="axis"></canvas></div>
+<div id="tip"></div>
+<script>
+const RAW=__PAYLOAD__;
+const DATA=RAW;
+let MODE='chrono';
+const COL={1:'#06b050',2:'#ed7d32',3:'#ffcc00',4:'#ff0467',5:'#9063cd',0:'#6e7681'};
+let BG='#01060b',GRID='#222a35',FG='#c9d1d9',MUT='#7d8590',DIV='#3a4452',LIGHT=false;
+const EDGE3='#8a6e00';   // light mode: Group 3's yellow marks get this dark-gold edge (same hue); its rings are drawn in it
+function themeColors(){const s=getComputedStyle(document.documentElement),v=(n,f)=>s.getPropertyValue(n).trim()||f;
+  BG=v('--bg','#01060b'); GRID=v('--grid','#222a35'); FG=v('--fg','#c9d1d9'); MUT=v('--muted','#7d8590'); DIV=v('--div','#3a4452');
+  LIGHT=document.documentElement.getAttribute('data-theme')==='light';}
+const ink=g=>(LIGHT&&g===3)?EDGE3:(COL[g]||COL[0]);           // ring colour
+function edge(c2,g,x,y,rad,w){ if(LIGHT&&g===3){c2.strokeStyle=EDGE3; c2.lineWidth=w; c2.beginPath(); c2.arc(x,y,rad,0,6.2832); c2.stroke();} }
+let ML=70, MR=24; const MT=12, MB=12, ROWH=2.6;
+const GUT=0.008, XMIN=0.005, XMAX=230;
+const TICKS=[[1/60,'1m'],[5/60,'5m'],[15/60,'15m'],[30/60,'30m'],[1,'1h'],[2,'2h'],[6,'6h'],[12,'12h'],[24,'1d'],[72,'3d'],[168,'7d']];
+const TICKS_M=[[1/60,'1m'],[15/60,'15m'],[1,'1h'],[6,'6h'],[24,'1d'],[168,'7d']]; let TK=TICKS;
+const N=DATA.length;
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const hc=document.getElementById('hl'), hx=hc.getContext('2d');
+const ax=document.getElementById('axis'), axc=ax.getContext('2d');
+const AXH=24;
+const tip=document.getElementById('tip');
+let W=0, plotW=0, plotH=N*ROWH, dpr=Math.min(window.devicePixelRatio||1,2), cur=-1;
+const lxmin=Math.log10(XMIN), lxmax=Math.log10(XMAX);
+// the hover card is written in both languages, each language-dependent run stacked in one cell (.bi-i), so an EN/JP
+// switch only swaps which twin is visible: the card keeps its size and stays up
+const bi=(en,jp)=>'<span class="bi-i"><span class="en">'+en+'</span><span class="jp" lang="ja">'+jp+'</span></span>';
+function xpix(h){h=Math.max(h,XMIN); return ML+(Math.log10(h)-lxmin)/(lxmax-lxmin)*plotW;}
+function ypix(i){return MT+i*ROWH+ROWH/2;}
+function layout(){
+  W=Math.max(320,(document.querySelector('.wrap').clientWidth)||W);
+  const narrow=W<560; ML=narrow?42:70; MR=narrow?12:24; TK=narrow?TICKS_M:TICKS;
+  plotW=W-ML-MR; const H=MT+plotH+MB;
+  for(const el of [cv,hc]){el.style.width=W+'px'; el.style.height=H+'px'; el.width=W*dpr; el.height=H*dpr;}
+  ax.style.width=W+'px'; ax.style.height=AXH+'px'; ax.width=W*dpr; ax.height=AXH*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0); hx.setTransform(dpr,0,0,dpr,0,0); axc.setTransform(dpr,0,0,dpr,0,0);
+  draw(); drawAxis(); cur=-1;
+}
+function setSort(mode){
+  if(mode===MODE) return; MODE=mode;
+  if(mode==='group') DATA.sort((a,b)=> a.g-b.g || (a.d<b.d?-1:a.d>b.d?1:0));
+  else DATA.sort((a,b)=> a.d<b.d?-1:a.d>b.d?1:0);
+  document.querySelectorAll('.sort-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  cur=-1; hx.clearRect(0,0,W,MT+plotH+MB); draw();
+}
+function drawAxis(){
+  axc.clearRect(0,0,W,AXH); axc.fillStyle=BG; axc.fillRect(0,0,W,AXH);
+  axc.fillStyle=MUT; axc.font='11px sans-serif'; axc.textAlign='center'; axc.textBaseline='middle';
+  for(const [h,lab] of TK) axc.fillText(lab, xpix(h), AXH/2-1);
+  axc.fillText('t=0', xpix(GUT), AXH/2-1);
+  axc.strokeStyle=GRID; axc.lineWidth=1; axc.beginPath(); axc.moveTo(0,0.5); axc.lineTo(W,0.5); axc.stroke();
+}
+function draw(){
+  const H=MT+plotH+MB;
+  ctx.clearRect(0,0,W,H); ctx.fillStyle=BG; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle=GRID; ctx.fillStyle=MUT; ctx.lineWidth=0.5; ctx.font='11px sans-serif'; ctx.textAlign='center';
+  for(const [h,lab] of TK){const x=xpix(h);
+    ctx.globalAlpha=0.5; ctx.beginPath(); ctx.moveTo(x,MT); ctx.lineTo(x,MT+plotH+MB); ctx.stroke(); ctx.globalAlpha=1;}
+  ctx.textAlign='left';
+  if(MODE==='group'){
+    let pg=null, py='';
+    for(let i=0;i<N;i++){const r=DATA[i], yy=ypix(i);
+      if(r.g!==pg){ const c=ink(r.g);   // light: Group 3's rule in its dark-gold edge, so it reads like the other groups' rules
+        ctx.strokeStyle=c; ctx.globalAlpha=0.55; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(ML,yy); ctx.lineTo(ML+plotW,yy); ctx.stroke(); ctx.globalAlpha=1;
+        pg=r.g; py=''; }
+      const y4=r.d.slice(0,4);
+      if(y4!==py){ ctx.strokeStyle=GRID; ctx.globalAlpha=0.6; ctx.lineWidth=0.5; ctx.beginPath(); ctx.moveTo(ML,yy); ctx.lineTo(ML+plotW,yy); ctx.stroke(); ctx.globalAlpha=1;
+        ctx.fillStyle=MUT; ctx.font='10px sans-serif'; ctx.fillText(y4, 6, yy+10); py=y4; }
+    }
+  } else {
+    let prev='';
+    for(let i=0;i<N;i++){const y4=DATA[i].d.slice(0,4);
+      if(y4!==prev){const yy=ypix(i); ctx.strokeStyle=GRID; ctx.globalAlpha=0.7; ctx.lineWidth=0.6;
+        ctx.beginPath(); ctx.moveTo(ML,yy); ctx.lineTo(ML+plotW,yy); ctx.stroke(); ctx.globalAlpha=1;
+        ctx.fillStyle=FG; ctx.font='11px sans-serif'; ctx.fillText(y4,6,yy+11); prev=y4;}}
+  }
+  for(let i=0;i<N;i++){const r=DATA[i],c=COL[r.g]||COL[0],y=ypix(i);
+    let mx=0; for(const e of r.e) if(e[0]>mx) mx=e[0];
+    if(mx>0){ctx.strokeStyle=c; ctx.globalAlpha=(LIGHT&&r.g===3)?0.35:0.13; ctx.lineWidth=0.5;   // light: the yellow track needs more ink to match the others
+      ctx.beginPath(); ctx.moveTo(xpix(GUT),y); ctx.lineTo(xpix(mx),y); ctx.stroke();}}
+  ctx.globalAlpha=1;
+  for(let i=0;i<N;i++){const r=DATA[i],c=COL[r.g]||COL[0],y=ypix(i);
+    ctx.fillStyle=c; ctx.beginPath(); ctx.arc(xpix(GUT),y,1.7,0,6.2832); ctx.fill(); edge(ctx,r.g,xpix(GUT),y,1.45,0.5);
+    for(const e of r.e){ if(e[0]<=0) continue; const x=xpix(e[0]);
+      if(e[1]){ctx.strokeStyle=ink(r.g); ctx.lineWidth=0.8; ctx.beginPath(); ctx.arc(x,y,1.3,0,6.2832); ctx.stroke();}
+      else{ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,1.7,0,6.2832); ctx.fill(); edge(ctx,r.g,x,y,1.45,0.5);}}}
+}
+function highlight(i){
+  if(i===cur) return; cur=i;
+  hx.clearRect(0,0,W,MT+plotH+MB);
+  if(i<0||i>=N) return;
+  const r=DATA[i],c=COL[r.g]||COL[0],y=ypix(i);
+  const x0=xpix(GUT);
+  hx.fillStyle=c; hx.globalAlpha=0.10; hx.fillRect(x0,y-5,ML+plotW-x0,10); hx.globalAlpha=1;
+  hx.shadowColor=c; hx.shadowBlur=9;
+  hx.fillStyle=c; hx.beginPath(); hx.arc(xpix(GUT),y,3,0,6.2832); hx.fill();
+  for(const e of r.e){ if(e[0]<=0) continue; const x=xpix(e[0]);
+    if(e[1]){hx.strokeStyle=ink(r.g); hx.lineWidth=1.4; hx.beginPath(); hx.arc(x,y,3.4,0,6.2832); hx.stroke();}
+    else{hx.fillStyle=c; hx.beginPath(); hx.arc(x,y,3,0,6.2832); hx.fill();}}
+  hx.shadowBlur=0;
+  if(LIGHT&&r.g===3){ edge(hx,3,xpix(GUT),y,2.6,0.8);
+    for(const e of r.e) if(e[0]>0&&!e[1]) edge(hx,3,xpix(e[0]),y,2.6,0.8); }
+}
+function clearSel(){ highlight(-1); tip.style.display='none'; }
+function showRow(i){
+  highlight(i);
+  const r=DATA[i], e6=r.e.filter(e=>e[1]).length, gc='g'+(COL[r.g]?r.g:0);   // gc: group colour class, set per theme in CSS
+  const grp=bi('Group '+r.g, 'グループ'+r.g);
+  const spanEn = r.s<1 ? (Math.round(r.s*60)+' min') : (r.s.toFixed(2)+' h');
+  const spanJp = r.s<1 ? (Math.round(r.s*60)+' 分') : (r.s.toFixed(2)+' 時間');
+  const runEn = r.n+' airings'+' · '+'span '+spanEn+(e6 ? ' · '+e6+' E-6B' : '');
+  const runJp = r.n+' 回放送'+' · '+'継続 '+spanJp+(e6 ? ' · E-6B '+e6+'件' : '');
+  let mn='<code class="'+gc+'" style="font-weight:700">'+r.p+'</code>';
+  if(r.L) mn += ' <span class="mono">['+r.L+' CHAR]</span>';
+  if(r.a) mn += ' <span class="mono">FOR <span class="nm '+gc+'">'+r.a.replace(/^FOR\s+/i,'')+'</span></span>';
+  tip.innerHTML='<b>'+r.d+' UTC</b> &nbsp;·&nbsp; '+grp+'<br>'+mn+' &nbsp;·&nbsp; '+bi(runEn, runJp);
+  tip.style.display='block';
+}
+function pick(cx,cy){            // mouse: exact row under the cursor (full precision)
+  const rect=cv.getBoundingClientRect();
+  const my=cy-rect.top, mx=cx-rect.left; const i=Math.floor((my-MT)/ROWH);
+  if(i<0||i>=N||mx<xpix(GUT)-3){ clearSel(); return -1; }
+  showRow(i); return i;
+}
+function pickTouch(cx,cy){       // touch: nearest dot to the tap, within a finger radius
+  const rect=cv.getBoundingClientRect();
+  const px=cx-rect.left, py=cy-rect.top;
+  const R=22, sp=Math.ceil(R/ROWH)+1; let bestD=R*R, best=-1;
+  const ic=Math.round((py-MT)/ROWH);
+  for(let i=Math.max(0,ic-sp); i<=Math.min(N-1,ic+sp); i++){
+    const dy=ypix(i)-py; let dx=xpix(GUT)-px, d=dx*dx+dy*dy; if(d<bestD){bestD=d;best=i;}
+    for(const e of DATA[i].e){ if(e[0]<=0) continue; dx=xpix(e[0])-px; d=dx*dx+dy*dy; if(d<bestD){bestD=d;best=i;} }
+  }
+  if(best<0){ clearSel(); return -1; }
+  showRow(best); return best;
+}
+function placeMouse(cx,cy){ const m=8, w=tip.offsetWidth, h=tip.offsetHeight;
+  let x=cx+14; if(x+w>window.innerWidth-m) x=cx-14-w;       // flip left of cursor
+  let y=cy+14; if(y+h>window.innerHeight-m) y=cy-14-h;      // flip above cursor
+  tip.style.left=Math.max(m,Math.min(x,window.innerWidth-w-m))+'px';
+  tip.style.top=Math.max(m,Math.min(y,window.innerHeight-h-m))+'px'; }
+function placeTouch(cx,cy){ const m=8, w=tip.offsetWidth, h=tip.offsetHeight;
+  let y=cy-h-12; if(y<m) y=cy+28;                           // below finger if no room above
+  tip.style.left=Math.max(m,Math.min(cx-w/2,window.innerWidth-w-m))+'px';
+  tip.style.top=Math.max(m,Math.min(y,window.innerHeight-h-m))+'px'; }
+cv.addEventListener('mousemove',ev=>{ if(pick(ev.clientX,ev.clientY)>=0) placeMouse(ev.clientX,ev.clientY); });
+cv.addEventListener('mouseleave',clearSel);
+cv.addEventListener('touchstart',ev=>{ const a=ev.touches[0]; if(pickTouch(a.clientX,a.clientY)>=0) placeTouch(a.clientX,a.clientY); }, {passive:true});
+window.addEventListener('scroll',clearSel, {passive:true});
+window.addEventListener('resize',layout);
+document.addEventListener('themechange',()=>{ themeColors(); draw(); drawAxis(); });
+themeColors();
+layout();
+</script>
+<!-- hfgcs controls -->
+<script>
+// floating controls: language (EN / 日本語), light / dark, and jumps to the top or bottom. Choices are kept across the HFGCS pages.
+(function () {
+  var d = document.documentElement, body = document.body;
+  var lb = document.querySelector('.fab .lang-btn'), tb = document.querySelector('.fab .theme-btn'), nav = document.querySelector('.scroll-jump'), toTop = false;
+  var T = {en: d.getAttribute('data-title-en'), ja: d.getAttribute('data-title-ja')};
+  function ja() { return d.classList.contains('show-jp'); }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function paintNav() {
+    nav.textContent = toTop ? '↑' : '↓';
+    nav.title = ja() ? (toTop ? 'ページの先頭へ' : 'ページの末尾へ') : (toTop ? 'Back to top' : 'Jump to bottom');
+    nav.setAttribute('aria-label', nav.title);
+    nav.lang = ja() ? 'ja' : 'en';
+  }
+  function paint() {
+    var j = ja(), light = d.getAttribute('data-theme') === 'light';
+    lb.title = j ? 'Show in English' : '日本語で表示';      // both labels live in the button; CSS shows one
+    tb.title = j ? (light ? 'ダークモード' : 'ライトモード') : (light ? 'Dark mode' : 'Light mode');
+    paintNav();
+    if (T.en && T.ja) document.title = j ? T.ja : T.en;
+  }
+  function setLang(j) {
+    // <html lang> is left alone: changing it makes the browser re-pick fonts for untagged text, which shifts things.
+    // Japanese text carries its own lang="ja".
+    d.classList.toggle('show-jp', j); body.classList.toggle('show-jp', j);
+    if (typeof window.hfgcsSetLang === 'function') { try { window.hfgcsSetLang(j ? 'jp' : 'en'); } catch (e) {} }
+    paint();
+    document.dispatchEvent(new Event('langchange'));
+  }
+
+  // Keep the reader's place when the language flips. The element at a line just under the controls stays at the same
+  // height: its other-language twin when it sits in an .en/.jp block (paired child by child when both blocks have the
+  // same structure, by proportion otherwise), or the same element when it is shared by both languages.
+  function clamp(x) { return Math.min(1, Math.max(0, x)); }
+  function twinOf(w, cls) {
+    for (var s = w.nextElementSibling; s; s = s.nextElementSibling) if (s.classList.contains(cls)) return s;
+    for (s = w.previousElementSibling; s; s = s.previousElementSibling) if (s.classList.contains(cls)) return s;
+    return null;
+  }
+  function anchorBefore() {
+    if (window.scrollY < 4) return null;
+    var y0 = 90, main = document.querySelector('.wrap, .content, main') || body;
+    var x = Math.max(4, Math.min(window.innerWidth - 4, main.getBoundingClientRect().left + 40));
+    var el = document.elementFromPoint(x, y0);
+    if (!el || el.closest('.fab, .scroll-nav')) return null;
+    var cur = ja() ? 'jp' : 'en', oth = ja() ? 'en' : 'jp';
+    var w = el.closest('.' + cur);
+    while (w && getComputedStyle(w).display.indexOf('inline') === 0) w = w.parentElement && w.parentElement.closest('.' + cur);
+    var w2 = w && twinOf(w, oth);
+    if (w && w2) {
+      var top = el === w ? null : el;
+      while (top && top.parentElement !== w) top = top.parentElement;
+      if (!top) top = Array.prototype.find.call(w.children, function (c) { return c.getBoundingClientRect().bottom >= y0; }) || null;
+      var i = top ? Array.prototype.indexOf.call(w.children, top) : -1;
+      var same = i >= 0 && w.children.length === w2.children.length && w2.children[i].tagName === top.tagName;
+      var node = same ? top : w, r = node.getBoundingClientRect();
+      return {y0: Math.max(y0, r.top), frac: r.height ? clamp((y0 - r.top) / r.height) : 0,
+              find: function () { return same ? w2.children[i] : w2; }};
+    }
+    var n = el.closest('.board') || el.closest('section, .msg, .viewer, p, li, h1, h2, h3, nav, table, figure, div') || el;
+    while (n && n !== body && n.closest('.' + cur)) n = n.parentElement;   // a language-only element: use what holds it
+    if (!n || n === body || n === d) return null;
+    var rr = n.getBoundingClientRect();
+    return {y0: Math.max(y0, rr.top), frac: rr.height ? clamp((y0 - rr.top) / rr.height) : 0, find: function () { return n; }};
+  }
+  function anchorAfter(a) {
+    var t = a && a.find();
+    if (!t || !t.isConnected) return;
+    var r = t.getBoundingClientRect(), dy = r.top + a.frac * r.height - a.y0;
+    if (Math.abs(dy) < 1) return;
+    var sb = d.style.scrollBehavior; d.style.scrollBehavior = 'auto';
+    window.scrollBy(0, dy); d.style.scrollBehavior = sb;
+  }
+
+  lb.addEventListener('click', function () {
+    var j = !ja(), a = anchorBefore();
+    setLang(j); save('hfgcs-lang', j ? 'ja' : 'en');
+    anchorAfter(a);
+  });
+  tb.addEventListener('click', function () {
+    var n = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    d.setAttribute('data-theme', n); save('hfgcs-theme', n); paint();
+    document.dispatchEvent(new Event('themechange'));
+  });
+  function jump(top) {
+    var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top: top, behavior: reduced ? 'auto' : 'smooth'});
+  }
+  nav.addEventListener('click', function () { jump(toTop ? 0 : Math.max(d.scrollHeight, body.scrollHeight)); });
+  // j, n or e flips the language and a or d the light / dark theme, as the two buttons do. Left alone: keys typed into
+  // a field, held keys, keys with Cmd / Ctrl / Alt, and keys the page has already used (a gallery's type-to-search,
+  // or the A of the index's Konami code).
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    var k = (e.key || '').toLowerCase();
+    if (k === 'j' || k === 'n' || k === 'e') { e.preventDefault(); lb.click(); }
+    else if (k === 'a' || k === 'd') { e.preventDefault(); tb.click(); }
+  });
+  function sc() {
+    var end = Math.max(d.scrollHeight, body.scrollHeight) - window.innerHeight;
+    var scrollable = end > 8;
+    if (window.scrollY <= 8) toTop = false;
+    else if (end - window.scrollY <= 8) toTop = true;
+    nav.classList.toggle('on', scrollable);
+    nav.tabIndex = scrollable ? 0 : -1;
+    nav.setAttribute('aria-hidden', String(!scrollable));
+    paintNav();
+  }
+  window.addEventListener('scroll', sc, {passive: true});
+  window.addEventListener('resize', sc); sc();
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener('change', function (e) {
+    var s = null; try { s = localStorage.getItem('hfgcs-theme'); } catch (x) {}
+    if (!s) { d.setAttribute('data-theme', e.matches ? 'light' : 'dark'); paint(); document.dispatchEvent(new Event('themechange')); }
+  });
+  if (ja()) setLang(true); else { body.classList.remove('show-jp'); paint(); }
+})();
+</script>
+<!-- /hfgcs controls -->
+</body></html>

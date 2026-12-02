@@ -1,0 +1,6 @@
+output/
+__pycache__/
+*.pyc
+.DS_Store
+# a full workbook placed beside the scripts stays local
+SHORTWAVES.xlsx

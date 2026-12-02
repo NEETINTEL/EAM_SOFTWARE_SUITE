@@ -2,6 +2,7 @@ import re
 import pandas as pd
 import os
 import glob
+import eam_data
 
 def clean_messages(messages):
     # Remove duplicates by converting to a set and back to a list
@@ -12,19 +13,10 @@ def clean_messages(messages):
     
     return valid_messages
 
-def read_csv_data(filename):
-    """Read and filter data from CSV file."""
+def read_excel_data():
+    """Read and filter the message log."""
     try:
-        df = pd.read_csv(filename)
-        
-        # Check if required columns exist
-        required_columns = ['Q', 'PR', 'MESSAGE', 'DATE']
-        missing_columns = [col for col in required_columns if col not in df.columns]
-        
-        if missing_columns:
-            print(f"Error: Missing required columns in CSV: {missing_columns}")
-            print(f"Available columns: {list(df.columns)}")
-            return pd.DataFrame()
+        df = eam_data.read_log()
         
         # Filter out messages with '\' or '*' in column Q
         df_filtered = df[~df['Q'].astype(str).str.contains('[\\\\*]', na=False, regex=True)]
@@ -39,17 +31,9 @@ def read_csv_data(filename):
         return df_filtered
     except FileNotFoundError:
         print(f"Error: {filename} not found.")
-        print("Please ensure SHORTWAVES.csv is in the same directory as this script.")
-        return pd.DataFrame()
-    except pd.errors.EmptyDataError:
-        print(f"Error: CSV file {filename} is empty.")
-        return pd.DataFrame()
-    except pd.errors.ParserError as e:
-        print(f"Error parsing CSV file: {e}")
-        print("Please check that the CSV file is properly formatted.")
         return pd.DataFrame()
     except Exception as e:
-        print(f"Error reading CSV file: {e}")
+        print(f"Error reading Excel file: {e}")
         return pd.DataFrame()
 
 def get_recent_prefixes(df, top_n=10):
@@ -194,7 +178,9 @@ def slide_compare_multiple_grouped(message_data, offset=None, min_matches=6):
 
 def check_existing_files(prefix, current_date):
     """Check for existing output files and handle them based on date comparison."""
-    pattern = f"eam_slider_output_{prefix}_*.txt"
+    # Look in output directory
+    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
+    pattern = os.path.join(output_dir, f"eam_slider_output_{prefix}_*.txt")
     existing_files = glob.glob(pattern)
     
     if not existing_files:
@@ -243,13 +229,18 @@ def check_existing_files(prefix, current_date):
 
 def write_results_to_file(results, prefix, latest_date):
     """Write results to file with prefix-specific filename including date."""
+    # Create output directory if it doesn't exist
+    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
+    os.makedirs(output_dir, exist_ok=True)
+
     date_str = latest_date.strftime('%y%m%d')
     filename = f"eam_slider_output_{prefix}_{date_str}.txt"
-    
+    output_path = os.path.join(output_dir, filename)
+
     # Sort results by total matches in descending order
     sorted_results = sorted(results, key=lambda x: x[4], reverse=True)
-    
-    with open(filename, "w", encoding="utf-8") as file:
+
+    with open(output_path, "w", encoding="utf-8") as file:
         file.write(f"Best Match Results for Prefix '{prefix}' (Sorted by Total Matches):\n")
         file.write(f"Total comparisons with {len(sorted_results)} matches above threshold:\n\n")
         
@@ -261,9 +252,10 @@ def write_results_to_file(results, prefix, latest_date):
                 # Format dates and times
                 base_date_str = pd.to_datetime(base_date).strftime('%y%m%d')
                 msg_date_str = pd.to_datetime(msg_date).strftime('%y%m%d')
-                base_time_str = str(base_time).zfill(4)  # Ensure 4 digits with leading zeros
-                msg_time_str = str(msg_time).zfill(4)
-                
+                # Strip any existing colons, pad to 4 digits, and keep only HHMM
+                base_time_str = str(base_time).replace(":", "").zfill(4)[:4]
+                msg_time_str = str(msg_time).replace(":", "").zfill(4)[:4]
+
                 # Format time as HH:MM
                 base_time_formatted = f"{base_time_str[:2]}:{base_time_str[2:]}"
                 msg_time_formatted = f"{msg_time_str[:2]}:{msg_time_str[2:]}"
@@ -274,16 +266,14 @@ def write_results_to_file(results, prefix, latest_date):
             
             file.write(f"Best Offset: {best_offset}, Total Matches: {max_matches}\n")
             file.write(f"Best Alignment: {best_alignment}\n\n")
-    
-    return filename
+
+    return output_path
 
 def main():
     """Main execution function."""
-    csv_file_path = 'SHORTWAVES.csv'
-    
-    # Read CSV data
-    print("Reading CSV data...")
-    df = read_csv_data(csv_file_path)
+    # Read Excel data
+    print(f"Reading {eam_data.source()}...")
+    df = read_excel_data()
     
     if df.empty:
         print("No data available. Exiting.")
@@ -371,8 +361,8 @@ def main():
                     msg_time_str = str(msg_time).zfill(4)
                     
                     # Format time as HH:MM
-                    base_time_formatted = f"{base_time_str[:2]}:{base_time_str[2:]}"
-                    msg_time_formatted = f"{msg_time_str[:2]}:{msg_time_str[2:]}"
+                    base_time_formatted = f"{base_time_str[:2]}{base_time_str[2:]}"
+                    msg_time_formatted = f"{msg_time_str[:2]}{msg_time_str[2:]}"
                     
                     print(f"\nBase: {base_serial} [{base_date_str} {base_time_formatted}], Compared: {compared_serial} [{msg_date_str} {msg_time_formatted}]")
                 else:
@@ -387,8 +377,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-# NEET INTEL / JWSCC
-# PUBLIC BRANCH – v0.1 — released 250819
-# IDE may throw errors; deal with it
-# CONTACT 02_0279@PROTON.ME FOR ENQUIRIES
